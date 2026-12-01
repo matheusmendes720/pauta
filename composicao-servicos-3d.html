@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>a empresa — Composição de Serviços 3D</title>
+  <!-- Sem CDN: a pagina abre sem rede. O three.js (MIT) e o motor de
+       animacao vivem em documentacao do projeto - ver o NOTICE do pitch. -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/anim.js"></script>
+  <script src="cena/anatomia-motobomba.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0e1116;
+      --azul: #6fb3d2;
+      --dourado: #e0a458;
+      --vermelho: #c65f5f;
+      --verde: #8a9b6a;
+      --cinza: #a8b2c1;
+      --texto: #f2f4f8;
+      /* Tipografia da casa: os mesmos tokens de prototipo.html, sem webfont,
+         para a pagina abrir igual sem rede. */
+      --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", system-ui, sans-serif;
+      --corpo: system-ui, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    }
+    html {
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--texto);
+      font-family: var(--corpo);
+      overflow-x: hidden;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    #scroll-track {
+      position: relative;
+      z-index: 0;
+      height: 650vh;
+      pointer-events: none;
+    }
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 2.5rem 3rem;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .brand {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--texto);
+    }
+    .brand span { color: var(--azul); }
+    .progress {
+      width: 160px;
+      height: 2px;
+      background: rgba(242,244,248,0.15);
+      margin-top: 0.6rem;
+      overflow: hidden;
+    }
+    #progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--azul), var(--dourado));
+      transition: width 0.1s linear;
+    }
+    .scene-label {
+      justify-self: end;
+      text-align: right;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .scene-label.active { opacity: 1; transform: translateY(0); }
+    .scene-label h2 {
+      font-family: var(--display);
+      font-size: clamp(1.6rem, 3vw, 3rem);
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--texto);
+      margin-bottom: 0.5rem;
+    }
+    .scene-label p {
+      font-size: clamp(0.85rem, 1.2vw, 1rem);
+      color: var(--cinza);
+      max-width: 360px;
+      line-height: 1.5;
+    }
+    .scene-label .scene-ref {
+      margin-top: 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      line-height: 1.5;
+      color: rgba(168, 178, 193, 0.9);
+      max-width: 360px;
+    }
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: auto;
+    }
+    .hint {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cinza);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .hint::before {
+      content: '';
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(242,244,248,0.25);
+      border-radius: 50%;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a8b2c1' stroke-width='2'%3E%3Cpath d='M12 5v14M5 12l7 7 7-7'/%3E%3C/svg%3E") center no-repeat;
+      animation: bounce 1.6s infinite;
+    }
+    .legend {
+      margin-top: 0.8rem;
+      max-width: 420px;
+      font-size: 0.66rem;
+      line-height: 1.5;
+      color: rgba(168, 178, 193, 0.75);
+    }
+    .legend b {
+      color: rgba(242, 244, 248, 0.92);
+      font-weight: 600;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(5px); }
+    }
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+    }
+    button {
+      background: rgba(14,17,22,0.7);
+      border: 1px solid rgba(242,244,248,0.18);
+      color: var(--texto);
+      padding: 0.65rem 1.2rem;
+      font-family: var(--corpo);
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      transition: all 0.25s ease;
+    }
+    button:hover {
+      border-color: var(--azul);
+      color: var(--azul);
+      transform: translateY(-1px);
+    }
+    button.active {
+      background: var(--azul);
+      border-color: var(--azul);
+      color: var(--bg);
+    }
+    .intro {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      pointer-events: auto;
+      transition: opacity 1s ease, visibility 1s ease;
+    }
+    .intro.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro h1 {
+      font-family: var(--display);
+      font-size: clamp(2.2rem, 6vw, 5.5rem);
+      font-weight: 700;
+      line-height: 1.05;
+      max-width: 900px;
+      margin-bottom: 1.5rem;
+    }
+    .intro h1 span { color: var(--azul); }
+    .intro p {
+      font-size: clamp(1rem, 1.6vw, 1.25rem);
+      color: var(--cinza);
+      max-width: 620px;
+      line-height: 1.6;
+      margin-bottom: 2.5rem;
+    }
+    .intro button {
+      font-size: 0.9rem;
+      padding: 0.9rem 2rem;
+      background: var(--azul);
+      border-color: var(--azul);
+      color: var(--bg);
+      font-weight: 600;
+    }
+    .intro button:hover {
+      background: var(--dourado);
+      border-color: var(--dourado);
+      color: var(--bg);
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 0%, rgba(14,17,22,0.4) 70%, rgba(14,17,22,0.85) 100%);
+    }
+    .status-pill {
+      position: fixed;
+      top: 5.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      z-index: 11;
+      background: rgba(14,17,22,0.7);
+      border: 1px solid rgba(242,244,248,0.12);
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cinza);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+    .status-pill.active { opacity: 1; }
+    .status-pill.running { color: var(--verde); border-color: rgba(138,155,106,0.4); }
+    .status-pill.test { color: var(--dourado); border-color: rgba(224,164,88,0.4); }
+    .status-pill.alarm { color: var(--vermelho); border-color: rgba(198,95,95,0.4); }
+
+    /* O nivel da anatomia que a cena esta a mostrar. */
+    .scene-drill {
+      margin: 0.35rem 0 0;
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--dourado);
+    }
+    .scene-drill[hidden] { display: none; }
+
+    /* Texto alternativo: quem nao ve a cena le-a. */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    /* A alternativa tambem se ve: a descricao da cena e util para todos. */
+    .scene-alt {
+      margin-top: 0.6rem;
+      max-width: 360px;
+      pointer-events: auto;
+      font-size: 0.72rem;
+      line-height: 1.5;
+      color: rgba(168, 178, 193, 0.85);
+    }
+    .scene-alt summary {
+      cursor: pointer;
+      color: var(--cinza);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.66rem;
+    }
+    .scene-alt[open] summary { margin-bottom: 0.45rem; }
+    .scene-alt p { margin: 0; }
+
+    /* Quem pede menos movimento recebe menos movimento. */
+    @media (prefers-reduced-motion: reduce) {
+      .scene-label,
+      .intro,
+      .status-pill,
+      #progress-fill,
+      button {
+        transition: none !important;
+      }
+      .hint::before { animation: none !important; }
+    }
+
+    /* Ecrã estreito: a cena encolhe, o texto acompanha. */
+    @media (max-width: 760px) {
+      .ui-layer { padding: 1.1rem 1.2rem; }
+      .top-bar { flex-direction: column; align-items: stretch; gap: 0.8rem; }
+      .scene-label { justify-self: stretch; text-align: left; }
+      .scene-label p,
+      .scene-ref,
+      .scene-alt { max-width: 100%; }
+      .bottom-bar { flex-direction: column; align-items: flex-start; gap: 0.9rem; }
+      .controls { flex-wrap: wrap; gap: 0.5rem; }
+      button { padding: 0.55rem 0.9rem; font-size: 0.72rem; }
+      .legend { max-width: 100%; }
+      .progress { width: 120px; }
+      .status-pill { top: 0.6rem; left: auto; right: 1.2rem; transform: none; font-size: 0.62rem; }
+    }
+  </style>
+  <meta name="build-sha" content="4be8a415488ee61c2235884f88a9753b8e69b9e9">
+</head>
+<body>
+  <div class="intro" id="intro">
+    <h1>Da planta ao <span>funcionamento</span></h1>
+    <p>Explore a composição dos principais serviços da a empresa em uma cena tridimensional interativa. Role para viajar entre skid, painel e conjunto moto-bomba.</p>
+    <button id="start-btn">Iniciar experiência</button>
+  </div>
+
+  <div class="vignette"></div>
+  <!-- O contentor carrega o texto alternativo da cena; o canvas e
+       decorativo e fica oculto a leitores de ecra. -->
+  <div id="canvas-container" role="img" aria-label="Cena 3D interativa: composição dos serviços da a empresa"></div>
+  <div id="scroll-track"></div>
+
+  <p class="sr-only" id="scene-live" aria-live="polite"></p>
+
+  <div class="status-pill" id="status-pill">Sistema em standby</div>
+
+  <div class="ui-layer">
+    <div class="top-bar">
+      <div>
+        <div class="brand">empresa <span>Automação</span></div>
+        <div class="progress"><div id="progress-fill"></div></div>
+      </div>
+      <div class="scene-label" id="scene-label">
+        <h2 id="scene-title"></h2>
+        <p id="scene-desc"></p>
+        <p class="scene-drill" id="scene-drill" hidden></p>
+        <p class="scene-ref" id="scene-ref"></p>
+        <details class="scene-alt" id="scene-alt-box">
+          <summary>Descrição da cena</summary>
+          <p id="scene-alt-text"></p>
+        </details>
+      </div>
+    </div>
+    <div></div>
+    <div class="bottom-bar">
+      <div>
+        <div class="hint" id="scroll-hint">Role para navegar</div>
+        <p class="legend"><b>Cena ilustrativa.</b> Geometria e valores de <b>referência</b> de catálogos públicos e de editais de compra pública (WEG, Grundfos, Schneider, Danfoss, PNCP) — não são medições de um skid da empresa. Fontes: documentacao do projeto e documentacao do projeto</p>
+      </div>
+      <div class="controls">
+        <button id="btn-explode">Explodir peças</button>
+        <button id="btn-rotate">Rotação automática</button>
+        <button id="btn-autoplay">Apresentação</button>
+        <button id="btn-pause" aria-pressed="false" title="Pausa o movimento da cena; o scroll continua a navegar">Pausar</button>
+        <button id="btn-speed" aria-label="Velocidade da cena: 1×">Velocidade 1×</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const palette = {
+      bg: 0x0e1116,
+      azul: 0x6fb3d2,
+      dourado: 0xe0a458,
+      vermelho: 0xc65f5f,
+      verde: 0x8a9b6a,
+      cinza: 0xa8b2c1,
+      escuro: 0x1a1f26,
+      metal: 0x4a5563
+    };
+
+    const scenes = [
+      { title: 'Base de processo',
+        desc: 'Skid estrutural com tubulação DN 200–250 PN40, válvulas e instrumentação 4–20 mA para controle de vazão e pressão.',
+        ref: 'WEG W22 125 cv · Grundfos CR · skid 2,0–3,0 × 1,0–1,5 m',
+        alt: 'Skid de processo visto de frente: base metálica cinzenta com uma bomba vertical azul à esquerda, uma bomba auxiliar cinzenta ao centro, um instrumento dourado à direita, tubulação azul em curva a passar por cima, e à frente duas válvulas — uma verde e uma vermelha — com dois instrumentos de pressão e as suas linhas de sinal acesas.',
+        tag: 'Ref. WEG W22 + Grundfos CR' },
+      { title: 'Combate a processo',
+        desc: 'Conjunto de combate a processo no modelo da NFPA 20 / NBR 16704: bomba principal, jockey com reservatório e painel com sinos de alarme.',
+        ref: 'FB Bombas FBFS: bomba principal elétrica, jockey e painel · NFPA 20 / NBR 16704',
+        alt: 'Conjunto de processo sobre base vermelha, visto de frente: à esquerda a bomba diesel com o motor cinzento, ao centro a bomba elétrica com o seu motor, à direita a bomba jockey mais pequena; à frente, um controlador e um painel, com três lâmpadas vermelhas de estado.',
+        tag: 'Ref. NFPA 20 · NBR 16704' },
+      { title: 'Dosagem química',
+        desc: 'Preparação e dosagem de produtos químicos: tanques de 2.500 L, agitadores em inox e bomba dosadora comandada pela vazão.',
+        ref: 'Grundfos DME 375–940 l/h até 10 bar · dosagem limitada a 60% da capacidade nominal',
+        alt: 'Skid de dosagem verde, visto de frente: à esquerda um tanque branco com tampa e agitador, ao centro a bomba dosadora dourada com o motor cinzento, tubulação verde a ligar as duas; à frente, um medidor de vazão, uma válvula solenoide azul e uma lâmpada verde.',
+        tag: 'Ref. Grundfos DME 375–940 l/h' },
+      { title: 'Booster de pressão',
+        desc: 'Conjunto de pressurização sobre base comum, com bombas CR em paralelo, colector e quadro de controlo.',
+        ref: 'Grundfos Hydro MPC: 2–6 bombas, 0–1080 m³/h, 155 m, 16 bar, PN10/PN16',
+        alt: 'Skid do booster sobre base azul, visto de frente: três bombas verticais cinzentas em linha, cada uma com o seu motor e uma lâmpada azul; à frente, um inversor escuro com um pressostato vermelho e um cabo de sinal aceso.',
+        tag: 'Ref. Grundfos Hydro MPC' },
+      { title: 'Painel de comando',
+        desc: 'Rack DIN com CLP, módulos de I/O, inversor de frequência, disjuntores, bornes e IHM — a porta fora do enquadramento.',
+        ref: 'Schneider Modicon M241/M340 · IHM ≥ 4" · painel 1900 × 1620 × 600 mm, RAL 7035, IP-55',
+        alt: 'Painel de comando sem porta, visto de frente: rack escuro com o CLP no topo, o inversor por baixo, a IHM e três disjuntores dourados, dois barramentos horizontais e a ventilação no topo; à direita, a botoneira de emergência vermelha.',
+        tag: 'Ref. Schneider Modicon M241' },
+      { title: 'Moto-bomba acoplada',
+        desc: 'Motor elétrico, acoplamento flexível e bomba centrífuga sobre base comum — a geometria auditada da Fig 1, com as quatro camadas de abertura.',
+        ref: 'Conjunto auditado · Fig 1 do kit Anatomy · BOM PNCP SAAE Amparo · ~860 kg',
+        alt: 'Conjunto motobomba acoplado sobre base metálica, desenhado com a geometria auditada da Fig 1: à esquerda a chapa da base com as suas duas vigas e os quatro pés, sobre ela o corpo do motor cinzento com a caixa de terminais por cima e a ventoinha atrás; ao centro o acoplamento de três cubos, e à direita a bomba azul com o pedestal, a carcaça, a tampa aparafusada, o recalque vertical com o flange e o manómetro por cima. A vedação mecânica está dentro do mancal, a dourado. Role dentro desta cena para separar os quatro conjuntos, abrir a bomba e retirar a vedação do mancal.',
+        tag: 'Ref. Fig 1 · PNCP SAAE Amparo' }
+    ];
+
+    const container = document.getElementById('canvas-container');
+    const sceneLabel = document.getElementById('scene-label');
+    const sceneTitle = document.getElementById('scene-title');
+    const sceneDesc = document.getElementById('scene-desc');
+    const sceneRef = document.getElementById('scene-ref');
+    const progressFill = document.getElementById('progress-fill');
+    const scrollHint = document.getElementById('scroll-hint');
+    const statusPill = document.getElementById('status-pill');
+    const sceneAltText = document.getElementById('scene-alt-text');
+    const sceneDrill = document.getElementById('scene-drill');
+    const sceneLive = document.getElementById('scene-live');
+    const canvasContainer = document.getElementById('canvas-container');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    container.appendChild(renderer.domElement);
+    /* O canvas e decorativo: o texto alternativo vive no contentor. */
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(palette.bg);
+    /* Nevoa mais fechada: a estacao seguinte, ainda por montar, ficava a
+     * flutuar no fundo como destroco. Agora e um fantasma ao fundo. */
+    scene.fog = new THREE.FogExp2(palette.bg, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
+    camera.position.set(0, 8, 22);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.3);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+    sun.position.set(15, 25, 15);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 100;
+    sun.shadow.camera.left = -40;
+    sun.shadow.camera.right = 40;
+    sun.shadow.camera.top = 40;
+    sun.shadow.camera.bottom = -40;
+    scene.add(sun);
+
+    const rim = new THREE.DirectionalLight(palette.azul, 0.6);
+    rim.position.set(-20, 10, -20);
+    scene.add(rim);
+
+    const fill = new THREE.DirectionalLight(palette.dourado, 0.2);
+    fill.position.set(20, 5, -10);
+    scene.add(fill);
+
+    const floorGeo = new THREE.PlaneGeometry(200, 600);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: palette.bg,
+      roughness: 0.85,
+      metalness: 0.1
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.z = -150;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(200, 100, 0x2a3340, 0x1a222c);
+    grid.position.y = 0.02;
+    grid.position.z = -150;
+    grid.scale.z = 6;
+    scene.add(grid);
+
+    const stations = [];
+    const stationSpacing = 35;
+    const stationGroup = new THREE.Group();
+    scene.add(stationGroup);
+
+    const flowSystems = [];
+    const signalLines = [];
+    const leds = [];
+    const stationInstruments = [];
+
+    function createBox(w, h, d, color, x, y, z, parent, name, explodeVector, assembleVector) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.35 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      mesh.userData.explodeVector = explodeVector || new THREE.Vector3(0, 0, 0);
+      mesh.userData.assembleVector = assembleVector || new THREE.Vector3(0, 0, -3);
+      mesh.userData.basePosition = mesh.position.clone();
+      if (parent) parent.add(mesh);
+      return mesh;
+    }
+
+    function createCylinder(rt, rb, h, color, x, y, z, parent, name, explodeVector, radialSegments = 16, assembleVector) {
+      const geo = new THREE.CylinderGeometry(rt, rb, h, radialSegments);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.45 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      mesh.userData.explodeVector = explodeVector || new THREE.Vector3(0, 0, 0);
+      mesh.userData.assembleVector = assembleVector || new THREE.Vector3(0, 0, -3);
+      mesh.userData.basePosition = mesh.position.clone();
+      if (parent) parent.add(mesh);
+      return mesh;
+    }
+
+    function createPipe(points, radius, color, parent, name, explodeVector, assembleVector) {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const geo = new THREE.TubeGeometry(curve, 32, radius, 12, false);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.55 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      mesh.userData.explodeVector = explodeVector || new THREE.Vector3(0, 0, 0);
+      mesh.userData.assembleVector = assembleVector || new THREE.Vector3(0, 0, -3);
+      mesh.userData.basePosition = mesh.position.clone();
+      mesh.userData.curve = curve;
+      if (parent) parent.add(mesh);
+      return mesh;
+    }
+
+    function createFlowParticles(curve, color, count, speed, parent) {
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      const progress = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        progress[i] = i / count;
+        const p = curve.getPoint(progress[i]);
+        positions[i * 3] = p.x;
+        positions[i * 3 + 1] = p.y;
+        positions[i * 3 + 2] = p.z;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('progress', new THREE.BufferAttribute(progress, 1));
+      const mat = new THREE.PointsMaterial({ color, size: 0.08, transparent: true, opacity: 0.9 });
+      const particles = new THREE.Points(geo, mat);
+      parent.add(particles);
+      flowSystems.push({ mesh: particles, curve, speed, count });
+      return particles;
+    }
+
+    function createSignalLine(start, end, color, parent) {
+      const points = [start, end];
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 });
+      const line = new THREE.Line(geo, mat);
+      parent.add(line);
+
+      const pulseGeo = new THREE.BufferGeometry().setFromPoints(points);
+      const pulseMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+      const pulseLine = new THREE.Line(pulseGeo, pulseMat);
+      parent.add(pulseLine);
+
+      signalLines.push({ line, pulseLine, start, end, phase: Math.random() * Math.PI * 2, color });
+      return line;
+    }
+
+    /* O matiz do LED vem do hex da cor. A conta anterior (cor >> 16 & 255 / 255)
+     * liava a precedencia e dava sempre 1: todas as luzes saiam vermelhas. */
+    function matizHex(hex) {
+      const r = ((hex >> 16) & 255) / 255;
+      const g = ((hex >> 8) & 255) / 255;
+      const b = (hex & 255) / 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const d = max - min;
+      if (d === 0) return 0;
+      let h;
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      return (h / 6 + 1) % 1;
+    }
+
+    function createLED(parent, position, color, name = 'led') {
+      const geo = new THREE.SphereGeometry(0.04, 12, 12);
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(position);
+      mesh.name = name;
+      parent.add(mesh);
+
+      const light = new THREE.PointLight(color, 0.4, 1.2);
+      light.position.copy(position);
+      parent.add(light);
+
+      leds.push({ mesh, light, baseInt: 0.4, phase: Math.random() * Math.PI * 2, color, hue: matizHex(color) });
+      return mesh;
+    }
+
+    function createPanelLEDs(parent, baseColor) {
+      const leds = [];
+      for (let i = 0; i < 4; i++) {
+        const led = createLED(parent, new THREE.Vector3(-1.0 + i * 0.35, 4.9, 0.75), baseColor, `led-clp-${i}`);
+        leds.push(led);
+      }
+      return leds;
+    }
+
+    function stationBase(z) {
+      const g = new THREE.Group();
+      g.position.set(0, 0, z);
+      const base = createBox(9, 0.4, 5.5, palette.escuro, 0, 0.2, 0, g, 'base-estrutural', new THREE.Vector3(0, -1.5, 0));
+      base.material.roughness = 0.7;
+      base.material.metalness = 0.2;
+      return g;
+    }
+
+    function buildStation0(z) {
+      const g = stationBase(z);
+      const skid = createBox(8, 1.2, 5, palette.metal, 0, 0.9, 0, g, 'skid-processo', new THREE.Vector3(0, 2, 0));
+      skid.material.metalness = 0.6;
+
+      createCylinder(0.55, 0.55, 3.2, palette.azul, -2.2, 2.1, -1.2, g, 'bomba-principal', new THREE.Vector3(-2.5, 3, -1.5));
+      createCylinder(0.35, 0.35, 2.1, palette.cinza, 0.4, 1.55, -1.2, g, 'bomba-auxiliar', new THREE.Vector3(0.8, 2.5, -1.5));
+      createCylinder(0.25, 0.25, 1.6, palette.dourado, 2.6, 1.3, -1.2, g, 'instrumentacao', new THREE.Vector3(3.2, 2.2, -1.5));
+
+      const pipePoints = [
+        new THREE.Vector3(-3.8, 1.6, -1.2),
+        new THREE.Vector3(-2.2, 1.6, -1.2),
+        new THREE.Vector3(-2.2, 3.8, -1.2),
+        new THREE.Vector3(1.5, 3.8, -1.2),
+        new THREE.Vector3(1.5, 1.6, -1.2),
+        new THREE.Vector3(3.5, 1.6, -1.2)
+      ];
+      const pipe = createPipe(pipePoints, 0.18, palette.azul, g, 'tubulacao-succao', new THREE.Vector3(0, 2.5, 0));
+      createFlowParticles(pipe.userData.curve, palette.azul, 24, 0.15, g);
+
+      createBox(0.8, 1.2, 0.6, palette.verde, -1.2, 1.8, 1.4, g, 'valvula-butterfly', new THREE.Vector3(-1.6, 3.2, 2.2));
+      createBox(0.5, 0.9, 0.5, palette.vermelho, 1.2, 1.65, 1.4, g, 'valvula-seguranca', new THREE.Vector3(1.8, 2.8, 2.2));
+      const mano = createCylinder(0.12, 0.12, 0.8, palette.cinza, -2.8, 2.1, 1.4, g, 'manometro', new THREE.Vector3(-3.4, 3.5, 2.2));
+      const trans = createCylinder(0.12, 0.12, 0.8, palette.cinza, 2.8, 2.1, 1.4, g, 'transmissor', new THREE.Vector3(3.4, 3.5, 2.2));
+
+      createSignalLine(new THREE.Vector3(-2.8, 2.5, 1.4), new THREE.Vector3(-2.8, 2.5, 3.5), palette.dourado, g);
+      createSignalLine(new THREE.Vector3(2.8, 2.5, 1.4), new THREE.Vector3(2.8, 2.5, 3.5), palette.dourado, g);
+      stationInstruments.push({ station: g, mano, trans, type: 'process' });
+
+      g.userData.label = 'Skid de processo';
+      g.userData.status = 'Ref. WEG W22 + Grundfos CR';
+      return g;
+    }
+
+    function buildStation1(z) {
+      const g = stationBase(z);
+      const skid = createBox(8.5, 1.1, 5.2, palette.vermelho, 0, 0.85, 0, g, 'skid-processo', new THREE.Vector3(0, 2, 0));
+      skid.material.roughness = 0.5;
+
+      createCylinder(0.75, 0.75, 2.8, 0x992d2d, -2.2, 2.2, -1.1, g, 'bomba-diesel', new THREE.Vector3(-3, 4, -2));
+      const motorDiesel = createBox(1.4, 1.1, 1.8, 0x333333, -3.8, 1.55, -1.1, g, 'motor-diesel', new THREE.Vector3(-5, 3, -2));
+
+      createCylinder(0.7, 0.7, 2.6, 0x992d2d, 0.6, 2.1, -1.1, g, 'bomba-eletrica', new THREE.Vector3(0.8, 3.8, -2));
+      const motorEletrico = createBox(1.2, 0.95, 1.4, 0x444444, -0.6, 1.5, -1.1, g, 'motor-eletrico', new THREE.Vector3(-0.8, 3, -2));
+
+      createCylinder(0.35, 0.35, 1.8, 0xcc4444, 3.2, 1.5, -1.1, g, 'bomba-jockey', new THREE.Vector3(4, 3.2, -2));
+      const motorJockey = createBox(0.7, 0.7, 0.9, 0x444444, 2.5, 1.1, -1.1, g, 'motor-jockey', new THREE.Vector3(3.2, 2.6, -2));
+
+      const pipePoints = [
+        new THREE.Vector3(-4.5, 1.6, -1.1),
+        new THREE.Vector3(-2.2, 1.6, -1.1),
+        new THREE.Vector3(-2.2, 4.0, -1.1),
+        new THREE.Vector3(3.2, 4.0, -1.1),
+        new THREE.Vector3(3.2, 1.6, -1.1),
+        new THREE.Vector3(4.5, 1.6, -1.1)
+      ];
+      const pipe = createPipe(pipePoints, 0.22, 0xcc4444, g, 'tubulacao-processo', new THREE.Vector3(0, 2.8, 0));
+      createFlowParticles(pipe.userData.curve, 0xff6666, 20, 0.12, g);
+
+      createBox(1.0, 1.4, 0.8, palette.escuro, -3.2, 1.95, 1.6, g, 'controlador-diesel', new THREE.Vector3(-4, 3.8, 2.5));
+      createBox(0.9, 1.2, 0.7, palette.escuro, 3.2, 1.85, 1.6, g, 'painel-jockey', new THREE.Vector3(4, 3.4, 2.5));
+
+      const ledDiesel = createLED(g, new THREE.Vector3(-3.2, 2.8, 2.05), 0xff3333, 'led-diesel');
+      const ledEletrica = createLED(g, new THREE.Vector3(3.2, 2.6, 2.0), 0xff3333, 'led-eletrica');
+      const ledJockey = createLED(g, new THREE.Vector3(0, 3.4, -0.8), 0xff3333, 'led-jockey');
+
+      g.userData.label = 'Sistema de processo';
+      g.userData.status = 'Ref. NFPA 20 · NBR 16704';
+      g.userData.fireTest = { leds: [ledJockey, ledEletrica, ledDiesel], motors: [motorJockey, motorEletrico, motorDiesel], step: 0, timer: 0 };
+      return g;
+    }
+
+    function buildStation2(z) {
+      const g = stationBase(z);
+      const skid = createBox(7.5, 1, 4.8, palette.verde, 0, 0.8, 0, g, 'skid-dosagem', new THREE.Vector3(0, 2, 0));
+
+      createCylinder(0.9, 0.9, 2.2, 0xdddddd, -2, 2.0, -0.8, g, 'tanque-preparacao', new THREE.Vector3(-2.5, 3.5, -1.5));
+      createBox(1.3, 0.15, 1.3, 0x888888, -2, 3.15, -0.8, g, 'tampa-tanque', new THREE.Vector3(-2.5, 4.5, -1.5));
+      createCylinder(0.12, 0.12, 0.9, 0x333333, -2, 2.6, -0.1, g, 'agitador', new THREE.Vector3(-2.5, 4.2, 0.3));
+
+      createCylinder(0.25, 0.25, 1.6, palette.dourado, 1.2, 1.6, -0.8, g, 'bomba-injetora', new THREE.Vector3(1.8, 3.2, -1.5));
+      createBox(0.7, 0.7, 0.8, 0x444444, 2.3, 1.15, -0.8, g, 'motor-injetora', new THREE.Vector3(3.2, 2.6, -1.5));
+
+      const pipePoints = [
+        new THREE.Vector3(-2, 1.6, -0.8),
+        new THREE.Vector3(0, 1.6, -0.8),
+        new THREE.Vector3(0, 3.4, -0.8),
+        new THREE.Vector3(1.2, 3.4, -0.8),
+        new THREE.Vector3(1.2, 2.4, -0.8)
+      ];
+      const pipe = createPipe(pipePoints, 0.1, palette.verde, g, 'linha-dosagem', new THREE.Vector3(0.5, 3, 0));
+      createFlowParticles(pipe.userData.curve, palette.verde, 16, 0.08, g);
+
+      const medidor = createBox(0.5, 0.8, 0.4, palette.cinza, -0.5, 1.7, 1.3, g, 'medidor-vazao', new THREE.Vector3(-0.8, 3.2, 2));
+      createBox(0.4, 0.6, 0.4, palette.azul, 0.6, 1.6, 1.3, g, 'valvula-solenoide', new THREE.Vector3(1, 2.9, 2));
+
+      createSignalLine(new THREE.Vector3(-0.5, 2.1, 1.3), new THREE.Vector3(-0.5, 2.1, 3.0), palette.dourado, g);
+      createLED(g, new THREE.Vector3(-0.5, 2.15, 1.5), palette.verde, 'led-dosagem');
+
+      g.userData.label = 'Sistema de dosagem';
+      g.userData.status = 'Ref. Grundfos DME 375–940 l/h';
+      return g;
+    }
+
+    function buildStation3(z) {
+      const g = stationBase(z);
+      const skid = createBox(7, 1, 4.5, palette.azul, 0, 0.8, 0, g, 'skid-booster', new THREE.Vector3(0, 2, 0));
+
+      for (let i = 0; i < 3; i++) {
+        const x = -1.8 + i * 1.8;
+        createCylinder(0.35, 0.35, 3.2, 0xcfd8e2, x, 2.4, -0.8, g, `bomba-booster-${i}`, new THREE.Vector3(x * 0.8, 4.5, -1.8));
+        createBox(0.6, 0.8, 0.6, 0x444444, x, 1.2, -0.8, g, `motor-booster-${i}`, new THREE.Vector3(x * 0.8, 2.8, -1.8));
+        createLED(g, new THREE.Vector3(x, 1.6, -0.55), palette.azul, `led-booster-${i}`);
+      }
+
+      const pipePoints = [
+        new THREE.Vector3(-3.2, 1.5, -0.8),
+        new THREE.Vector3(-1.8, 1.5, -0.8),
+        new THREE.Vector3(-1.8, 4.2, -0.8),
+        new THREE.Vector3(1.8, 4.2, -0.8),
+        new THREE.Vector3(1.8, 1.5, -0.8),
+        new THREE.Vector3(3.2, 1.5, -0.8)
+      ];
+      const pipe = createPipe(pipePoints, 0.16, palette.azul, g, 'tubulacao-booster', new THREE.Vector3(0, 3.2, 0));
+      createFlowParticles(pipe.userData.curve, palette.azul, 20, 0.18, g);
+
+      createBox(1.6, 1.9, 0.7, palette.escuro, 0, 1.75, 1.4, g, 'inversor-booster', new THREE.Vector3(0, 3.8, 2.4));
+      createBox(0.5, 0.5, 0.3, palette.vermelho, 1.3, 1.4, 1.4, g, 'pressostato', new THREE.Vector3(2, 3, 2.4));
+      createSignalLine(new THREE.Vector3(1.3, 1.65, 1.4), new THREE.Vector3(0.8, 1.65, 1.5), palette.dourado, g);
+      createLED(g, new THREE.Vector3(0, 2.75, 1.75), palette.azul, 'led-inversor-booster');
+
+      g.userData.label = 'Booster de pressão';
+      g.userData.status = 'Ref. Grundfos Hydro MPC';
+      return g;
+    }
+
+    function buildStation4(z) {
+      const g = stationBase(z);
+      const rack = createBox(3, 5.5, 1.4, palette.escuro, 0, 2.95, 0, g, 'rack-painel', new THREE.Vector3(0, 4, 0));
+      rack.material.roughness = 0.6;
+
+      createBox(2.4, 0.9, 0.9, 0x222222, 0, 4.8, 0.3, g, 'clp', new THREE.Vector3(0, 6.5, 0.8));
+      createBox(2.2, 0.8, 0.8, 0x333333, 0, 3.7, 0.3, g, 'inversor-frequencia', new THREE.Vector3(0, 5.4, 0.8));
+      createBox(1.6, 1.0, 0.7, 0x111111, 0, 1.9, 0.3, g, 'ihm', new THREE.Vector3(0, 3.6, 0.8));
+
+      for (let i = 0; i < 4; i++) {
+        createBox(0.35, 0.7, 0.5, palette.dourado, -0.85 + i * 0.57, 0.85, 0.3, g, `disjuntor-${i}`, new THREE.Vector3(-1.2 + i * 0.8, 2.4, 0.8));
+      }
+
+      createBox(2.6, 0.08, 1.0, 0x555555, 0, 2.4, 0.3, g, 'barramento', new THREE.Vector3(0, 4.2, 0.8));
+      createBox(2.6, 0.08, 1.0, 0x555555, 0, 0.35, 0.3, g, 'barramento-terra', new THREE.Vector3(0, 2, 0.8));
+
+      const fan = createCylinder(0.35, 0.35, 0.12, 0x222222, 0, 5.55, 0.3, g, 'ventilacao', new THREE.Vector3(0, 7.2, 0.8));
+      fan.rotation.x = Math.PI / 2;
+
+      createBox(0.8, 1.8, 0.6, palette.vermelho, 2.2, 1.5, 0, g, 'botoeira-emergencia', new THREE.Vector3(3.5, 3.2, 0));
+      createCylinder(0.18, 0.18, 0.25, 0xff3333, 2.2, 2.5, 0.35, g, 'botao-emergencia', new THREE.Vector3(3.5, 3.9, 0.8));
+
+      createPanelLEDs(g, palette.verde);
+      createLED(g, new THREE.Vector3(0, 4.15, 0.75), palette.dourado, 'led-inversor');
+      createLED(g, new THREE.Vector3(0, 2.35, 0.75), palette.verde, 'led-ihm');
+
+      g.userData.label = 'Painel de comando';
+      g.userData.status = 'Ref. Schneider Modicon M241';
+      return g;
+    }
+
+    /* ---- a geometria auditada do kit Anatomy ---- */
+    /* A Fig 1 (conjunto motobomba acoplado) tem a forma verdadeira de cada
+     * peca registada pelo audit do kit. Aqui essa forma vira malha: corpo de
+     * revolucao para as pecas de eixo, caixa para as chapas. */
+    const ANATOMIA = globalThis.ANATOMIA_MOTOBOMBA;
+    const ESCALA_MM = 1 / 400;   /* 1 unidade da cena = 400 mm: a chapa de 2,4 m ocupa 6 unidades */
+    const VOLTAS = 32;           /* voltas do corpo de revolucao */
+    const pecasAnatomia = [];
+
+    /* Um corpo de revolucao: o perfil (eixo, raio) rodada em torno do eixo do
+     * referencial. Cada faixa do perfil tem as suas proprias vertices, para a
+     * aresta ficar dura onde o perfil muda de direccao e lisa em volta. */
+    function geometriaRevolucao(forma) {
+      const posicoes = [];
+      const normais = [];
+      const indices = [];
+      const o = forma.origem;
+      const a = forma.eixo;
+      const u = forma.u;
+      const v = forma.v;
+      for (let i = 0; i < forma.perfil.length - 1; i++) {
+        const eixo0 = forma.perfil[i][0];
+        const raio0 = forma.perfil[i][1];
+        const eixo1 = forma.perfil[i + 1][0];
+        const raio1 = forma.perfil[i + 1][1];
+        const de = eixo1 - eixo0;
+        const dr = raio1 - raio0;
+        const base = posicoes.length / 3;
+        for (let j = 0; j <= VOLTAS; j++) {
+          const ang = (j / VOLTAS) * Math.PI * 2;
+          const ct = Math.cos(ang);
+          const st = Math.sin(ang);
+          /* A normal da faixa: para fora, e contra a inclinacao do perfil. */
+          const nx = (ct * u[0] + st * v[0]) * de - a[0] * dr;
+          const ny = (ct * u[1] + st * v[1]) * de - a[1] * dr;
+          const nz = (ct * u[2] + st * v[2]) * de - a[2] * dr;
+          const comp = Math.hypot(nx, ny, nz) || 1;
+          for (const [eixo, raio] of [[eixo0, raio0], [eixo1, raio1]]) {
+            posicoes.push(
+              o[0] + a[0] * eixo + raio * (ct * u[0] + st * v[0]),
+              o[1] + a[1] * eixo + raio * (ct * u[1] + st * v[1]),
+              o[2] + a[2] * eixo + raio * (ct * u[2] + st * v[2])
+            );
+            normais.push(nx / comp, ny / comp, nz / comp);
+          }
+        }
+        for (let j = 0; j < VOLTAS; j++) {
+          const a0 = base + j * 2;
+          const a1 = a0 + 2;
+          const b0 = a0 + 1;
+          const b1 = a0 + 3;
+          indices.push(a0, a1, b1, a0, b1, b0);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normais, 3));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    /* Uma chapa: a caixa que o audit registou, com os seus eixos. */
+    function geometriaCaixa(forma) {
+      const geo = new THREE.BoxGeometry(forma.metade[0] * 2, forma.metade[1] * 2, forma.metade[2] * 2);
+      const eixos = forma.eixos;
+      geo.applyMatrix4(new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(eixos[0][0], eixos[0][1], eixos[0][2]),
+        new THREE.Vector3(eixos[1][0], eixos[1][1], eixos[1][2]),
+        new THREE.Vector3(eixos[2][0], eixos[2][1], eixos[2][2])
+      ));
+      geo.translate(forma.centro[0], forma.centro[1], forma.centro[2]);
+      return geo;
+    }
+
+    /* O material segue o que a peca e: chapa pintada, carcaca fundida,
+     * acoplamento e vedacao em bronze, bomba em ferro fundido. */
+    const MATERIAIS_ANATOMIA = {
+      base: { cor: 0x4e5765, rugosidade: 0.75, metal: 0.25 },
+      motor: { cor: 0x69737f, rugosidade: 0.55, metal: 0.45 },
+      coupling: { cor: 0xb8863f, rugosidade: 0.4, metal: 0.55 },
+      pump: { cor: 0x5b93b0, rugosidade: 0.45, metal: 0.4 },
+      selagem: { cor: 0xe0a458, rugosidade: 0.35, metal: 0.6 }
+    };
+
+    function materialDaPeca(peca) {
+      /* A vedacao e a peca de desgaste que a Garantia cobre: fica a dourado,
+       * para se ver quando sai do mancal. */
+      const spec = peca.nome.indexOf('pump.seal-') === 0 ? MATERIAIS_ANATOMIA.selagem : MATERIAIS_ANATOMIA[peca.grupo];
+      return new THREE.MeshStandardMaterial({
+        color: spec.cor,
+        roughness: spec.rugosidade,
+        metalness: spec.metal
+      });
+    }
+
+    /* A extensao do conjunto, em milimetros: e o que o centra na estacao sem
+     * numeros escritos a mao. */
+    function extensaoAnatomia(pecas) {
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      const marca = (p) => {
+        for (let i = 0; i < 3; i += 1) {
+          if (p[i] < min[i]) min[i] = p[i];
+          if (p[i] > max[i]) max[i] = p[i];
+        }
+      };
+      for (const peca of pecas) {
+        const f = peca.forma;
+        if (f.tipo === 'caixa') {
+          for (const sx of [-1, 1]) {
+            for (const sy of [-1, 1]) {
+              for (const sz of [-1, 1]) {
+                marca([
+                  f.centro[0] + f.eixos[0][0] * sx * f.metade[0] + f.eixos[1][0] * sy * f.metade[1] + f.eixos[2][0] * sz * f.metade[2],
+                  f.centro[1] + f.eixos[0][1] * sx * f.metade[0] + f.eixos[1][1] * sy * f.metade[1] + f.eixos[2][1] * sz * f.metade[2],
+                  f.centro[2] + f.eixos[0][2] * sx * f.metade[0] + f.eixos[1][2] * sy * f.metade[1] + f.eixos[2][2] * sz * f.metade[2]
+                ]);
+              }
+            }
+          }
+        } else {
+          for (const [eixo, raio] of f.perfil) {
+            marca([f.origem[0] + f.eixo[0] * eixo - raio, f.origem[1] + f.eixo[1] * eixo - raio, f.origem[2] + f.eixo[2] * eixo - raio]);
+            marca([f.origem[0] + f.eixo[0] * eixo + raio, f.origem[1] + f.eixo[1] * eixo + raio, f.origem[2] + f.eixo[2] * eixo + raio]);
+          }
+        }
+      }
+      return { min, max };
+    }
+
+    function construirAnatomia() {
+      const grupo = new THREE.Group();
+      if (!ANATOMIA || !ANATOMIA.pecas || !ANATOMIA.pecas.length) {
+        console.error('A cena precisa do manifesto da anatomia (cena/anatomia-motobomba.js).');
+        return { grupo, pecas: [] };
+      }
+      for (const peca of ANATOMIA.pecas) {
+        const geo = peca.forma.tipo === 'caixa' ? geometriaCaixa(peca.forma) : geometriaRevolucao(peca.forma);
+        const malha = new THREE.Mesh(geo, materialDaPeca(peca));
+        malha.castShadow = true;
+        malha.receiveShadow = true;
+        malha.name = 'anatomia-' + peca.nome;
+        grupo.add(malha);
+        pecasAnatomia.push({ malha, nome: peca.nome, m1: peca.m1, m2: peca.m2, m3: peca.m3 });
+      }
+      /* O kit desenha com o z para cima; o three.js usa o y. O conjunto e
+       * centrado na estacao e assenta na base estrutural (0,4 unidades). */
+      const { min, max } = extensaoAnatomia(ANATOMIA.pecas);
+      grupo.rotation.x = -Math.PI / 2;
+      grupo.scale.setScalar(ESCALA_MM);
+      grupo.position.set(
+        -((min[0] + max[0]) / 2) * ESCALA_MM,
+        -min[2] * ESCALA_MM + 0.4,
+        -((min[1] + max[1]) / 2) * ESCALA_MM
+      );
+      return { grupo, pecas: pecasAnatomia };
+    }
+
+    /* ---- o drill da anatomia ---- */
+    /* Dentro da banda da moto-bomba o scroll abre o conjunto: L0 montado, L1
+     * os quatro conjuntos separados, L2 a bomba aberta, L3 a vedacao fora do
+     * mancal. Os vectores de separacao sao os da figura auditada. */
+    const BANDA_ANATOMIA = [0.81, 0.90];
+
+    function nivelAnatomia(progresso) {
+      const [inicio, fim] = BANDA_ANATOMIA;
+      if (progresso <= inicio) return 0;
+      if (progresso >= fim) return 3;
+      return ((progresso - inicio) / (fim - inicio)) * 3;
+    }
+
+    function applyAnatomia() {
+      const nivel = nivelAnatomia(scrollProgress);
+      /* O botao "explodir pecas" e o primeiro nivel da anatomia: quem o
+       * carrega ve os quatro conjuntos separados, como na figura. */
+      const f1 = Math.max(Math.min(nivel, 1), explodeState.value);
+      const f2 = Math.min(Math.max(nivel - 1, 0), 1);
+      const f3 = Math.min(Math.max(nivel - 2, 0), 1);
+      for (const peca of pecasAnatomia) {
+        const alvo = new THREE.Vector3(
+          peca.m1[0] * f1 + peca.m2[0] * f2 + peca.m3[0] * f3,
+          peca.m1[1] * f1 + peca.m2[1] * f2 + peca.m3[1] * f3,
+          peca.m1[2] * f1 + peca.m2[2] * f2 + peca.m3[2] * f3
+        );
+        if (f1 + f2 + f3 < 0.02) peca.malha.position.set(0, 0, 0);
+        else peca.malha.position.lerp(alvo, 0.22);
+      }
+      return nivel;
+    }
+
+    /* O que a cena esta a mostrar da anatomia, em palavras. */
+    function textoNivel(nivel) {
+      const niveis = (ANATOMIA && ANATOMIA.niveis) || [];
+      if (!niveis.length) return '';
+      const i = Math.min(niveis.length - 1, Math.floor(nivel + 0.0001));
+      const alvo = nivel - i < 0.02 ? i : Math.min(niveis.length - 1, i + 1);
+      return niveis[alvo].id + ' · ' + niveis[alvo].say;
+    }
+
+    function buildStation5(z) {
+      const g = stationBase(z);
+
+      /* O conjunto moto-bomba nao e um primitivo: e a geometria auditada da
+       * Fig 1 do kit Anatomy, com os vectores de separacao da figura. */
+      g.add(construirAnatomia().grupo);
+
+      /* As valvulas nao entram no conjunto auditado: sao do skid, e ficam ao
+       * lado, sobre a base estrutural. */
+      createBox(0.9, 0.7, 0.5, palette.verde, 3.4, 0.75, 0.8, g, 'valvula-retencao', new THREE.Vector3(4, 2, 1.6));
+      createBox(0.6, 0.6, 0.5, palette.vermelho, 3.4, 0.7, -0.8, g, 'valvula-globo', new THREE.Vector3(4, 1.9, -1.6));
+
+      createLED(g, new THREE.Vector3(-2.05, 1.75, 0.55), palette.azul, 'led-motor');
+      createLED(g, new THREE.Vector3(1.5, 1.6, 0.6), palette.azul, 'led-bomba');
+
+      g.userData.label = 'Conjunto moto-bomba';
+      g.userData.status = 'Ref. Fig 1 · PNCP SAAE Amparo';
+      return g;
+    }
+
+    stations.push(buildStation0(0));
+    stations.push(buildStation1(-stationSpacing));
+    stations.push(buildStation2(-stationSpacing * 2));
+    stations.push(buildStation3(-stationSpacing * 3));
+    stations.push(buildStation4(-stationSpacing * 4));
+    stations.push(buildStation5(-stationSpacing * 5));
+
+    stations.forEach(s => {
+      s.userData.assemblyProgress = 0;
+      stationGroup.add(s);
+    });
+
+    const ambientParticlesCount = 180;
+    const ambientParticleGeo = new THREE.BufferGeometry();
+    const ambientParticlePos = new Float32Array(ambientParticlesCount * 3);
+    /* A posicao de base fica guardada: a cena passa a derivar a posicao do
+     * tempo, e nao a soma-la - assim a pausa trava mesmo o movimento. */
+    const ambientBase = new Float32Array(ambientParticlesCount);
+    for (let i = 0; i < ambientParticlesCount; i++) {
+      ambientParticlePos[i * 3] = (Math.random() - 0.5) * 80;
+      ambientParticlePos[i * 3 + 1] = Math.random() * 30;
+      ambientParticlePos[i * 3 + 2] = -Math.random() * 220 + 20;
+      ambientBase[i] = ambientParticlePos[i * 3 + 1];
+    }
+    ambientParticleGeo.setAttribute('position', new THREE.BufferAttribute(ambientParticlePos, 3));
+    const ambientParticleMat = new THREE.PointsMaterial({ color: palette.azul, size: 0.1, transparent: true, opacity: 0.25 });
+    const ambientParticles = new THREE.Points(ambientParticleGeo, ambientParticleMat);
+    scene.add(ambientParticles);
+
+    const explodeState = { value: 0 };
+    let autoRotate = false;
+    let exploded = false;
+    let autoplay = false;
+    let autoplayRaf = null;
+    let scrollProgress = 0;
+
+    function applyExplode() {
+      stations.forEach(station => {
+        const assembly = station.userData.assemblyProgress ?? 1;
+        const manualExplode = explodeState.value;
+        const explodeFactor = Math.max(1 - assembly, manualExplode);
+        station.traverse(child => {
+          if (child.isMesh && child.userData.explodeVector) {
+            const target = child.userData.basePosition.clone()
+              .add(child.userData.explodeVector.clone().multiplyScalar(explodeFactor))
+              .add(child.userData.assembleVector.clone().multiplyScalar(explodeFactor));
+            if (explodeFactor < 0.02) {
+              child.position.copy(child.userData.basePosition);
+            } else {
+              child.position.lerp(target, 0.22);
+            }
+          }
+        });
+      });
+    }
+
+    function toggleExplode() {
+      exploded = !exploded;
+      const btn = document.getElementById('btn-explode');
+      btn.classList.toggle('active', exploded);
+      btn.textContent = exploded ? 'Montar peças' : 'Explodir peças';
+      anim.to(explodeState, { value: exploded ? 1 : 0, duration: 1.2, ease: 'power2.inOut' });
+    }
+
+    function toggleRotate() {
+      autoRotate = !autoRotate;
+      document.getElementById('btn-rotate').classList.toggle('active', autoRotate);
+    }
+
+    function toggleAutoplay() {
+      autoplay = !autoplay;
+      const btn = document.getElementById('btn-autoplay');
+      btn.classList.toggle('active', autoplay);
+      if (autoplayRaf) {
+        cancelAnimationFrame(autoplayRaf);
+        autoplayRaf = null;
+      }
+      if (autoplay) {
+        intro.classList.add('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => startAutoplay(), 800);
+      }
+    }
+
+    function startAutoplay() {
+      const duration = 24000;
+      const startY = 0;
+      window.scrollTo(0, 0);
+      const endY = document.body.scrollHeight - window.innerHeight;
+      const distance = Math.max(0, endY - startY);
+      /* O avanco acumula-se em vez de vir do relogio: assim a pausa e a
+       * velocidade mudam a meio sem salto. */
+      let acc = 0;
+      let last = performance.now();
+      if (autoplayRaf) cancelAnimationFrame(autoplayRaf);
+      function step(now) {
+        if (!autoplay) return;
+        const dt = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        acc += dt * (motion.paused ? 0 : motion.speed);
+        const t = Math.min(acc / (duration / 1000), 1);
+        const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const targetY = Math.round(startY + distance * eased);
+        window.scrollTo(0, targetY);
+        statusPill.textContent = `► Apresentação ${Math.round(t * 100)}%`;
+        statusPill.className = 'status-pill active running';
+        if (t < 1) {
+          autoplayRaf = requestAnimationFrame(step);
+        } else {
+          autoplay = false;
+          document.getElementById('btn-autoplay').classList.remove('active');
+          autoplayRaf = null;
+          setTimeout(() => updateStatusPill(Math.min(Math.floor(window.scrollY / (document.body.scrollHeight - window.innerHeight) * scenes.length), scenes.length - 1)), 200);
+        }
+      }
+      autoplayRaf = requestAnimationFrame(step);
+    }
+
+    document.getElementById('btn-explode').addEventListener('click', toggleExplode);
+    document.getElementById('btn-rotate').addEventListener('click', toggleRotate);
+    document.getElementById('btn-autoplay').addEventListener('click', toggleAutoplay);
+
+    /* ---- a camara enquadra cada skid ---- */
+    /* A cena e uma estacao de cada vez: a camara viaja ate ela e fica. Antes
+     * a camara passava a 33,5 m de cada skid (metade do espaco entre
+     * estacoes) e atravessava o plano; agora enquadra a estacao a 13,5 m e
+     * para. A distancia e menor que o espaco entre estacoes, por isso a
+     * estacao seguinte nunca entra no mesmo plano. */
+    const ENQUADRAMENTO = 13.5;
+    const ENQUADRAMENTO_MOTOBOMBA = 10.5;
+    const BANDA = 0.15;          /* 15% de scroll por cena (secao 3.2 do contrato) */
+    const VIA = 0.06;            /* a viagem ocupa 40% da banda; o resto e paragem */
+    const estacoes = stations.map(s => s.position.z);
+    const totalScroll = -stationSpacing * 5;
+    const cameraTimeline = anim.timeline({
+      scrollTrigger: {
+        trigger: '#scroll-track',
+        start: 'top top',
+        end: 'bottom bottom',
+        /* Scrub curto: com 1 s a camara chega atras um segundo ao scroll. */
+        scrub: 0.5,
+        onUpdate: self => {
+          scrollProgress = self.progress;
+          progressFill.style.width = `${self.progress * 100}%`;
+          scrollHint.style.opacity = self.progress > 0.08 ? '0' : '1';
+          /* O indice segue as bandas de 15% do contrato, nao sextos, e antecipa
+           * a chegada da camara: o titulo muda quando o skid entra no plano. */
+          const idx = Math.max(0, Math.min(Math.floor((self.progress - VIA) / BANDA), scenes.length - 1));
+          updateSceneLabel(idx);
+          updateStatusPill(idx);
+        }
+      }
+    });
+
+    /* Cada cena: a camara viaja ate a estacao e fica la. */
+    const posicoes = [
+      { x: 0, y: 7.0 },
+      { x: 2.4, y: 6.2 },
+      { x: -2.4, y: 7.2 },
+      { x: 2.0, y: 5.8 },
+      { x: -2.0, y: 6.8 },
+      { x: 0.6, y: 5.0 }
+    ];
+    posicoes.forEach((p, i) => {
+      cameraTimeline.to(camera.position, {
+        x: p.x, y: p.y, z: estacoes[i] + (i === 5 ? ENQUADRAMENTO_MOTOBOMBA : ENQUADRAMENTO), duration: VIA
+      }, i * BANDA);
+    });
+    /* O ultimo decimo e o pull-back: a camara recua e sobe. A fila completa
+     * fica atras da camara e a nevoa nao deixa ver os seis skids de uma
+     * vez, por isso o alvo e um recuo curto em torno da moto-bomba. */
+    cameraTimeline.to(camera.position, {
+      x: 0, y: 11, z: estacoes[5] + 30, duration: 0.1
+    }, 0.9);
+
+    /* As rotacoes seguem a secao 3.2 do contrato: a do processo e a
+     * rotacao de 20 graus (0,35 rad), o booster fica com a camara baixa. */
+    const rotacoes = [
+      { x: -0.15, y: 0 },
+      { x: -0.12, y: 0.35 },
+      { x: -0.18, y: -0.20 },
+      { x: -0.10, y: 0.22 },
+      { x: -0.14, y: -0.12 },
+      { x: -0.17, y: 0 },
+      /* O pull-back olha para baixo: a moto-bomba fica no centro do plano. */
+      { x: -0.30, y: 0 }
+    ];
+    rotacoes.forEach((r, i) => {
+      const pos = i < 6 ? i * BANDA : 0.9;
+      const dur = i < 6 ? VIA : 0.1;
+      cameraTimeline.to(camera.rotation, { x: r.x, y: r.y, z: 0, duration: dur }, pos);
+    });
+
+    /* ---- movimento: pausa, velocidade e preferencia do sistema ---- */
+    /* A cena tem movimento proprio (particulas, pulsos, LED, rotacao) e um
+     * movimento de navegacao (o scroll). A pausa trava o primeiro e deixa o
+     * segundo: quem para a cena ainda consegue viajar entre skids. */
+    const motion = { paused: false, speed: 1 };
+    const VELOCIDADES = [0.5, 1, 2];
+    const btnPause = document.getElementById('btn-pause');
+    const btnSpeed = document.getElementById('btn-speed');
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function setPaused(paused) {
+      motion.paused = paused;
+      btnPause.textContent = paused ? 'Retomar' : 'Pausar';
+      btnPause.classList.toggle('active', paused);
+      btnPause.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    }
+
+    function setSpeed(speed) {
+      motion.speed = speed;
+      btnSpeed.textContent = 'Velocidade ' + speed + '×';
+      btnSpeed.setAttribute('aria-label', 'Velocidade da cena: ' + speed + '×');
+      btnSpeed.classList.toggle('active', speed !== 1);
+    }
+
+    btnPause.addEventListener('click', () => setPaused(!motion.paused));
+    btnSpeed.addEventListener('click', () => {
+      const i = VELOCIDADES.indexOf(motion.speed);
+      setSpeed(VELOCIDADES[(i + 1) % VELOCIDADES.length]);
+    });
+
+    /* Quem pede menos movimento recebe menos movimento: sem suavizacao a
+     * camara salta de cena em cena em vez de deslizar, e a cena comeca parada. */
+    function applyReducedMotion() {
+      if (cameraTimeline.trigger) cameraTimeline.trigger.scrub = prefersReduced.matches ? 0 : 1;
+      setPaused(prefersReduced.matches);
+    }
+
+    applyReducedMotion();
+    if (prefersReduced.addEventListener) prefersReduced.addEventListener('change', applyReducedMotion);
+    else if (prefersReduced.addListener) prefersReduced.addListener(applyReducedMotion);
+
+    let currentScene = -1;
+    function updateSceneLabel(idx) {
+      if (idx === currentScene) return;
+      currentScene = idx;
+      sceneLabel.classList.remove('active');
+      setTimeout(() => {
+        const cena = scenes[idx];
+        sceneTitle.textContent = cena.title;
+        sceneDesc.textContent = cena.desc;
+        sceneRef.textContent = cena.ref;
+        sceneAltText.textContent = cena.alt;
+        /* O texto alternativo vive em tres sitio: no contentor (para quem
+         * chega por Tab), na zona viva (para quem navega por scroll) e no
+         * painel visivel (para quem ve mas nao distingue a cena). */
+        canvasContainer.setAttribute('aria-label',
+          'Cena ' + (idx + 1) + ' de ' + scenes.length + ': ' + cena.title + '. ' + cena.alt);
+        sceneLive.textContent = 'Cena ' + (idx + 1) + ' de ' + scenes.length + ': ' + cena.title + '. ' + cena.alt;
+        sceneLabel.classList.add('active');
+      }, 150);
+    }
+
+    function updateStatusPill(idx) {
+      const station = stations[idx];
+      if (!station || !station.userData.status) return;
+      statusPill.textContent = station.userData.status;
+      statusPill.classList.add('active');
+      if (idx === 1) statusPill.className = 'status-pill active test';
+      else if (idx === 4) statusPill.className = 'status-pill active running';
+      else statusPill.className = 'status-pill active';
+    }
+
+    const intro = document.getElementById('intro');
+    document.getElementById('start-btn').addEventListener('click', () => {
+      intro.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => updateSceneLabel(0), 600);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let time = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      /* O passo do movimento e zero em pausa e escalado pela velocidade. */
+      const passo = motion.paused ? 0 : motion.speed;
+      time += 0.005 * passo;
+
+      /* As bandas de montagem seguem as bandas de cena: a estacao i monta-se
+       * durante a sua faixa de 15%. */
+      const mountBands = [
+        [0.00, 0.15],
+        [0.15, 0.30],
+        [0.30, 0.45],
+        [0.45, 0.60],
+        [0.60, 0.75],
+        [0.75, 0.90]
+      ];
+      stations.forEach((station, i) => {
+        const [start, end] = mountBands[i];
+        let progress = 0;
+        if (scrollProgress <= start) progress = 0;
+        else if (scrollProgress >= end) progress = 1;
+        else progress = (scrollProgress - start) / (end - start);
+        station.userData.assemblyProgress = Math.max(0, Math.min(1, progress));
+      });
+
+      applyExplode();
+      const nivel = applyAnatomia();
+      sceneDrill.textContent = textoNivel(nivel);
+      sceneDrill.hidden = currentScene !== 5;
+
+      flowSystems.forEach(sys => {
+        const positions = sys.mesh.geometry.attributes.position.array;
+        const progress = sys.mesh.geometry.attributes.progress.array;
+        for (let i = 0; i < sys.count; i++) {
+          progress[i] += sys.speed * 0.01 * passo;
+          if (progress[i] > 1) progress[i] -= 1;
+          const p = sys.curve.getPoint(progress[i]);
+          positions[i * 3] = p.x;
+          positions[i * 3 + 1] = p.y;
+          positions[i * 3 + 2] = p.z;
+        }
+        sys.mesh.geometry.attributes.position.needsUpdate = true;
+      });
+
+      signalLines.forEach((sig, i) => {
+        const pulse = (Math.sin(time * 3 + sig.phase) + 1) * 0.5;
+        sig.pulseLine.material.opacity = pulse * 0.8;
+        sig.line.material.opacity = 0.25 + pulse * 0.25;
+      });
+
+      leds.forEach(led => {
+        const intensity = 0.3 + (Math.sin(time * 4 + led.phase) + 1) * 0.35;
+        led.light.intensity = led.baseInt * intensity * 2;
+        led.mesh.material.color.setHSL(led.hue, 0.8, 0.3 + intensity * 0.4);
+      });
+
+      stations.forEach((station, i) => {
+        const dist = Math.abs(camera.position.z - station.position.z);
+        const active = dist < 22;
+
+        if (active && autoRotate) {
+          station.rotation.y += 0.002 * passo;
+        }
+
+        if (i === 1 && active && station.userData.fireTest) {
+          const ft = station.userData.fireTest;
+          ft.timer += 0.016 * passo;
+          if (ft.timer > 1.8) {
+            ft.timer = 0;
+            ft.step = (ft.step + 1) % ft.leds.length;
+            ft.leds.forEach((led, idx) => {
+              const isActive = idx === ft.step;
+              led.material.color.setHex(isActive ? 0xff3333 : 0x331111);
+              led.visible = true;
+            });
+            ft.motors.forEach((motor, idx) => {
+              motor.material.emissive.setHex(idx === ft.step ? 0x330000 : 0x000000);
+            });
+            const labels = ['Jockey ativado', 'Bomba elétrica ativada', 'Bomba diesel ativada'];
+            statusPill.textContent = labels[ft.step];
+          }
+        }
+      });
+
+      ambientParticles.rotation.y = time * 0.05;
+      const ambientPositions = ambientParticles.geometry.attributes.position.array;
+      for (let i = 0; i < ambientParticlesCount; i++) {
+        ambientPositions[i * 3 + 1] = ambientBase[i] + Math.sin(time + i) * 0.35;
+      }
+      ambientParticles.geometry.attributes.position.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
