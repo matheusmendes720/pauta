@@ -2,7 +2,7 @@
 
 > Especificação de UX e de produto do **protótipo do produto de dados** da PAUTA — a peça 2 de 2
 > pedidas para a visita a operacao. A peça 1 é a engenharia reversa do processo
-> (`modelo do processo`).
+> (`o dossie de engenharia reversa (retirado do repositorio)`).
 >
 > Esta especificação descreve o que **existe** no código em `prototipo` (`index.html`,
 > `app.css`, `app.js`, `data.js`). Onde o texto e o código divergem, o código manda. Não se
@@ -20,7 +20,7 @@
   demonstração**, rotuladas como tal na interface (RNF-01).
 - **A interface encena 6 passos** — Caos → Investigação → Planeamento → Especificação →
   Orçamento → Decisão — e cada passo é um botão que leva à vista onde a pergunta é respondida.
-- **Tema único, dark mode.** A identidade é a do mood board da empresa (`direcao visual`):
+- **Tema único, dark mode.** A identidade é a do mood board da empresa (`a direcao visual (retirada do repositorio)`):
   grafite, aço e marfim, com um único acento — o laranja da marca — sobre a grelha técnica do
   fundo. Não há tema claro nem alternância de tema.
 - **6 vistas, 35 widgets:** 12 KPI, 6 gráficos SVG, 7 tabelas (uma é a matriz de cadeia,
@@ -59,7 +59,7 @@ informação não existe em lado nenhum:
 
 | Sintoma | Como aparece hoje | O que o produto devolve |
 | --- | --- | --- |
-| **Fila opaca** | ninguém sabe o que está a entrar na bancada nem por que uma encomenda parou | estado por encomenda, com motivo: sem kit, sem capacidade na janela, em risco, no limite, no prazo |
+| **Fila opaca** | ninguém sabe o que está a entrar no juradoda nem por que uma encomenda parou | estado por encomenda, com motivo: sem kit, sem capacidade na janela, em risco, no limite, no prazo |
 | **Prazo adivinhado** | a data prometida sai de conversa | data **estimada** calculada por capacidade acumulada, sempre separada da data **prometida** (RN-04) |
 | **Stock parado** | compras-se o que não falta e falta-se o que trava a obra | lead time por insumo crítico e cobertura de estoque em número de skids |
 
@@ -128,7 +128,7 @@ nomes reais de classe e os rótulos literais do código.
 
 | Widget | Tipo | Interacção | Estado | O que o gestor decide com ele |
 | --- | --- | --- | --- | --- |
-| Confirmar o kit pendente (`#btn-confirmar-kit`) | botão | clique; confirma **todos** os kits pendentes de uma vez e recalcula a fila | anuncia o resultado; se não houver pendentes, anuncia "Não há kits pendentes" | se a bancada pode começar, ou qual encomenda trava |
+| Confirmar o kit pendente (`#btn-confirmar-kit`) | botão | clique; confirma **todos** os kits pendentes de uma vez e recalcula a fila | anuncia o resultado; se não houver pendentes, anuncia "Não há kits pendentes" | se o juradoda pode começar, ou qual encomenda trava |
 | Desviar 1 montador para serviço externo (`#btn-desviar`) | botão | clique; `state.desvio` +1 (teto de 3 montadores); cada montador desviado tira 8 h por dia | nota `#estado-simulacao`; aparece o bloqueador "Equipa reduzida" | se compensa arriscar a fila para servir outro cliente |
 | Repor a equipa (`#btn-repor`) | botão | clique; `state.desvio` −1 (piso de 0) | idem | repor a equipa e recuperar as datas |
 | Repor cenário inicial (`#btn-reset`) | botão (fantasma) | clique; desvio a 0 e kits voltam ao estado inicial da demonstração | anúncio "Cenário inicial reposto" | recomeçar a demonstração sem recarregar a página |
@@ -144,7 +144,7 @@ nomes reais de classe e os rótulos literais do código.
 | KPI *Lead time máximo* | KPI | sem clique | `kpi--warn` fixo | qual é o insumo mais lento aetero |
 | KPI *Insumos críticos* | KPI | sem clique | `kpi--info` fixo | que linha de BOM merece um plano de compra |
 | KPI *Cobertura mínima* | KPI | sem clique | `kpi--warn` fixo | quantos skids o estoque atual sustenta no pior caso |
-| Lead time dos insumos críticos (`#chart-materiais`) | gráfico (barras horizontais) | sem clique | cor por limiar: `risk` a partir de 30 d, `warn` a partir de 14 d, `ok` abaixo | que compra fazer já, antes de travar a bancada |
+| Lead time dos insumos críticos (`#chart-materiais`) | gráfico (barras horizontais) | sem clique | cor por limiar: `risk` a partir de 30 d, `warn` a partir de 14 d, `ok` abaixo | que compra fazer já, antes de travar o juradoda |
 | Cobertura de estoque (`#chart-estoque`) | gráfico (barras horizontais) | sem clique | cor por limiar: `risk` abaixo de 1 skid, `warn` abaixo de 3, `ok` acima | que insumo está a ponto de parar a produção |
 | Insumos por encomenda (`#tabela-materiais`) | tabela | sem clique | badge `badge--ok` "disponível" ou `badge--risk` "em falta"; badge de criticidade `risk` para "alta", `neutral` para as restantes | a quem pedir cada material e para que encomenda |
 
@@ -178,7 +178,7 @@ nomes reais de classe e os rótulos literais do código.
 
 Todos os tokens vivem em `app.css`, num único bloco `:root`. **O artefacto tem um tema
 só: o escuro.** Não há tema claro nem alternância de tema — a identidade é a do mood board da empresa
-(`direcao visual`), que é uma peça de noite. O inventário abaixo é o que o
+(`a direcao visual (retirada do repositorio)`), que é uma peça de noite. O inventário abaixo é o que o
 código tem hoje.
 
 ### 5.1 Inventário
@@ -466,5 +466,5 @@ Todas as caminhos são relativos à raiz do repositório.
 | `documentacao do projeto` | linguagem de estados já usada pela equipa, os estados que não existem e porquê (§7) |
 | `brief do artefacto` | registo do artefacto, o modelo de cálculo e a regra "tokens sem hex solto" (§5, §8) |
 | `dicionario de dados` | dicionário dos conjuntos sintéticos, convenções de data e de booleano (§9) |
-| `modelo do processo` | peça 1 de 2, a cadeia de valor, os modos de falha, as seis decisões gerenciais e as 12 perguntas da visita a operacao (§1, §2, §11) |
-| `diagnostico do fluxo` | VSM do estado atual e o que observar na operacao real (§2, §10) |
+| `o dossie de engenharia reversa (retirado do repositorio)` | peça 1 de 2, a cadeia de valor, os modos de falha, as seis decisões gerenciais e as 12 perguntas da visita a operacao (§1, §2, §11) |
+| `o diagnostico do fluxo de montagem (retirado do repositorio)` | VSM do estado atual e o que observar na operacao real (§2, §10) |

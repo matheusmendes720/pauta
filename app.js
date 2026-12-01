@@ -919,7 +919,7 @@
       ['modelo de roteiro', 'Roteiro R1/R2 do skid de processo (8 etapas, 24 h) e R1 do painel de comando (3 etapas, 12 h)'],
       ['modelo de roteiro', 'Tipos do modelo de roteiro: revisão, etapas, materiais, checklist, passagem'],
       ['requisitos', 'RF-01 a RF-09, RNF-01 a RNF-05, RN-01 a RN-06'],
-      ['diagnostico do fluxo', 'VSM do estado atual, o que observar na operacao real'],
+      ['documentacao do projeto', 'VSM do estado atual, o que observar na operacao real'],
       ['dicionario de dados', 'Dicionário de dados dos conjuntos sintéticos usados aqui']
     ];
     $('#fontes').innerHTML = '<table><tbody>' + fontes.map(function (f) {
